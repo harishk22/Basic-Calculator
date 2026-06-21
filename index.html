@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <meta name="description" content="A clean, simple calculator app." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body { background: #1a1a1a; }
+      .calc { background: #2c2c2c; border-color: #444; }
+      .display { border-color: #444; }
+      .display .expr { color: #888; }
+      .display .val { color: #f0f0f0; }
+      .btn { background: #2c2c2c; color: #f0f0f0; border-color: #444; }
+      .btn:hover { background: #383838; }
+      .btn:active { background: #444; }
+      .btn.fn { color: #aaa; }
+      .btn.op { color: #60a5fa; }
+      .btn.eq { background: #185FA5; color: white; }
+      .btn.eq:hover { background: #1d6fb8; }
+    }
+
+    .calc {
+      background: #ffffff;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      width: 280px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+
+    .display {
+      padding: 1.25rem 1.25rem 0.75rem;
+      text-align: right;
+      border-bottom: 1px solid #eee;
+    }
+
+    .display .expr {
+      font-size: 13px;
+      color: #aaa;
+      min-height: 18px;
+    }
+
+    .display .val {
+      font-size: 36px;
+      font-weight: 500;
+      color: #111;
+      letter-spacing: -1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .btn {
+      border: none;
+      border-right: 1px solid #eee;
+      border-bottom: 1px solid #eee;
+      background: #fff;
+      color: #111;
+      font-size: 16px;
+      font-weight: 400;
+      padding: 0;
+      height: 64px;
+      cursor: pointer;
+      transition: background 0.1s;
+      font-family: inherit;
+    }
+
+    .btn:nth-child(4n) { border-right: none; }
+    .btn:hover { background: #f5f5f5; }
+    .btn:active { background: #ebebeb; transform: scale(0.97); }
+
+    .btn.op { color: #185FA5; font-weight: 500; }
+    .btn.fn { color: #666; font-size: 14px; }
+    .btn.eq { background: #185FA5; color: white; }
+    .btn.eq:hover { background: #0C447C; }
+    .btn.zero { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <div class="display">
+      <div class="expr" id="expr"></div>
+      <div class="val" id="display">0</div>
+    </div>
+    <div class="grid">
+      <button class="btn fn" data-action="clear">AC</button>
+      <button class="btn fn" data-action="sign">+/−</button>
+      <button class="btn fn" data-action="percent">%</button>
+      <button class="btn op" data-action="op" data-val="÷">÷</button>
+
+      <button class="btn" data-action="digit" data-val="7">7</button>
+      <button class="btn" data-action="digit" data-val="8">8</button>
+      <button class="btn" data-action="digit" data-val="9">9</button>
+      <button class="btn op" data-action="op" data-val="×">×</button>
+
+      <button class="btn" data-action="digit" data-val="4">4</button>
+      <button class="btn" data-action="digit" data-val="5">5</button>
+      <button class="btn" data-action="digit" data-val="6">6</button>
+      <button class="btn op" data-action="op" data-val="−">−</button>
+
+      <button class="btn" data-action="digit" data-val="1">1</button>
+      <button class="btn" data-action="digit" data-val="2">2</button>
+      <button class="btn" data-action="digit" data-val="3">3</button>
+      <button class="btn op" data-action="op" data-val="+">+</button>
+
+      <button class="btn zero" data-action="digit" data-val="0">0</button>
+      <button class="btn" data-action="decimal">.</button>
+      <button class="btn eq" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    let cur = '0', prev = null, op = null, fresh = false;
+    const disp = document.getElementById('display');
+    const expr = document.getElementById('expr');
+
+    function updateDisplay(val) {
+      const n = parseFloat(val);
+      disp.textContent = isNaN(n) ? val : n.toLocaleString('en', { maximumFractionDigits: 10 });
+    }
+
+    function compute() {
+      const a = parseFloat(prev), b = parseFloat(cur);
+      if (isNaN(a) || isNaN(b)) return cur;
+      if (op === '÷' && b === 0) return 'Error';
+      const ops = { '+': a+b, '−': a-b, '×': a*b, '÷': a/b };
+      return parseFloat(ops[op].toFixed(10)).toString();
+    }
+
+    document.querySelector('.grid').addEventListener('click', e => {
+      const btn = e.target.closest('.btn');
+      if (!btn) return;
+      const { action, val } = btn.dataset;
+
+      if (action === 'digit') {
+        if (cur === '0' || fresh) { cur = val; fresh = false; }
+        else if (cur.length < 12) cur += val;
+        updateDisplay(cur);
+      } else if (action === 'decimal') {
+        if (fresh) { cur = '0.'; fresh = false; }
+        else if (!cur.includes('.')) cur += '.';
+        updateDisplay(cur);
+      } else if (action === 'op') {
+        if (op && !fresh) { cur = compute(); }
+        prev = cur; op = val; fresh = true;
+        expr.textContent = cur + ' ' + val;
+        updateDisplay(cur);
+      } else if (action === 'equals') {
+        if (!op) return;
+        expr.textContent = prev + ' ' + op + ' ' + cur + ' =';
+        cur = compute();
+        op = null; prev = null; fresh = true;
+        updateDisplay(cur);
+      } else if (action === 'clear') {
+        cur = '0'; prev = null; op = null; fresh = false;
+        expr.textContent = ''; updateDisplay('0');
+      } else if (action === 'sign') {
+        cur = (parseFloat(cur) * -1).toString();
+        updateDisplay(cur);
+      } else if (action === 'percent') {
+        cur = (parseFloat(cur) / 100).toString();
+        updateDisplay(cur);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      const map = { '0':'0','1':'1','2':'2','3':'3','4':'4','5':'5','6':'6','7':'7','8':'8','9':'9',
+        '+':'+', '-':'−', '*':'×', '/':'÷', 'Enter':'=', '=':'=', 'Backspace':'clear', 'Escape':'clear', '.':'.' };
+      const action = map[e.key];
+      if (!action) return;
+      e.preventDefault();
+      const btn = [...document.querySelectorAll('.btn')].find(b =>
+        (b.dataset.val === action) || (action === '=' && b.dataset.action === 'equals') ||
+        (action === 'clear' && b.dataset.action === 'clear') || (action === '.' && b.dataset.action === 'decimal')
+      );
+      if (btn) btn.click();
+    });
+  </script>
+</body>
+</html>
